@@ -1,0 +1,17 @@
+{
+  "best_epoch": 17,
+  "best_validation_score": 58.91,
+  "selected_validation": {
+    "NC": {
+      "loss": 1.3733051635742188,
+      "accuracy": 59.38,
+      "n_images": 5000
+    },
+    "RC": {
+      "loss": 1.3951261444091796,
+      "accuracy": 58.44,
+      "n_images": 5000
+    }
+  },
+  "test_evaluated": false
+}
