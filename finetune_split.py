@@ -69,6 +69,8 @@ def main():
         choices=["naive_ft", "CBFT"],
         default="naive_ft",
     )
+    parser.add_argument("--replication", action="store_true",
+                        help="Use the 47,500/2,500 split and final epoch checkpoints")
     args = parser.parse_args()
 
     if args.n_epochs < 1 or args.lr <= 0:
@@ -90,6 +92,12 @@ def main():
         raise ValueError("Pretraining and fine-tuning split files differ.")
     if pretrain_config["model"] != "res18":
         raise ValueError("This script expects a ResNet-18 checkpoint.")
+
+    if args.replication:
+        from replication_split import verify
+        verify(args.split_file, args.seed)
+        if args.n_clean != 2500 or not pretrain_config.get("replication"):
+            raise ValueError("Replication requires 2,500 clean images and a replication checkpoint")
 
     output = Path(args.output_dir)
     if output.exists() and any(output.iterdir()):
@@ -126,7 +134,7 @@ def main():
         condition="NC",
         **common,
     )
-    val_loaders = {
+    val_loaders = {} if args.replication else {
         condition: get_split_loader(
             "validation",
             condition=condition,
@@ -157,7 +165,7 @@ def main():
         clean_ids = set(train_loader.dataset.image_indices.tolist())
         cue_ids = set(cue_loader.dataset.image_indices.tolist())
 
-        assert len(cue_loader.dataset) == 25000
+        assert len(cue_loader.dataset) == (47500 if args.replication else 25000)
         assert clean_ids.isdisjoint(cue_ids)
 
         # The authors' CBFT uses zip(clean_loader, cue_loader).
@@ -221,7 +229,7 @@ def main():
         "pretrained_checkpoint_sha256": hashlib.sha256(
             checkpoint.read_bytes()
         ).hexdigest(),
-        "selection_rule": "mean_validation_NC_RC",
+        "selection_rule": "final_epoch" if args.replication else "mean_validation_NC_RC",
         "optimizer": "SGD",
         "momentum": 0.9,
         "weight_decay": 1e-4,
@@ -324,10 +332,10 @@ def main():
         score = (
             validation["NC"]["accuracy"]
             + validation["RC"]["accuracy"]
-        ) / 2.0
+        ) / 2.0 if validation else None
 
         # Strict comparison resolves ties in favor of the earlier epoch.
-        if score > best_score:
+        if score is not None and score > best_score:
             best_score = score
             best_epoch = epoch
             torch.save(model.state_dict(), output / "best.pth")
@@ -346,13 +354,19 @@ def main():
         ) as file:
             file.write(json.dumps(record) + "\n")
 
-        print(
-            f"Validation NC: {validation['NC']['accuracy']:.2f}% | "
-            f"RC: {validation['RC']['accuracy']:.2f}% | "
-            f"Best epoch: {best_epoch}"
-        )
+        if validation:
+            print(
+                f"Validation NC: {validation['NC']['accuracy']:.2f}% | "
+                f"RC: {validation['RC']['accuracy']:.2f}% | "
+                f"Best epoch: {best_epoch}"
+            )
 
     torch.save(model.state_dict(), output / "final.pth")
+
+    if args.replication:
+        summary = {"selected_epoch": args.n_epochs, "test_evaluated": False}
+        (output / "summary.json").write_text(json.dumps(summary, indent=2))
+        return
 
     # Save predictions from the SELECTED checkpoint, not necessarily final.
     model.load_state_dict(

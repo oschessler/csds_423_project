@@ -78,24 +78,29 @@ def main():
     parser.add_argument("--condition-seed", type=int, default=0)
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--num-workers", type=int, default=4)
+    parser.add_argument("--replication", action="store_true",
+                        help="Use the 47,500/2,500 split and final epoch checkpoints")
     args = parser.parse_args()
 
     root = Path(args.root)
     output = Path(args.output_dir)
 
     # Verify the whole grid before looking at any test results.
+    budgets = (2500,) if args.replication else (2500, 5000, 10000, 20000)
+    weights = "final.pth" if args.replication else "best.pth"
+    epoch_key = "selected_epoch" if args.replication else "best_epoch"
     jobs = []
     missing = []
 
     for method in ("naive_ft", "CBFT"):
         rates = ("0.001", "0.01", "0.1")
 
-        for budget in (2500, 5000, 10000, 20000):
+        for budget in budgets:
             for lr in rates:
                 relative = Path(method) / f"n{budget}" / f"lr{lr}"
                 run = root / relative
 
-                for filename in ("best.pth", "config.json", "summary.json"):
+                for filename in (weights, "config.json", "summary.json"):
                     if not (run / filename).is_file():
                         missing.append(str(run / filename))
 
@@ -106,6 +111,7 @@ def main():
             "Incomplete trial grid:\n" + "\n".join(missing)
         )
 
+    pairs = set()
     for method, budget, lr, _, run in jobs:
         config = json.loads((run / "config.json").read_text())
         summary = json.loads((run / "summary.json").read_text())
@@ -119,7 +125,12 @@ def main():
         ):
             raise ValueError(f"Unexpected configuration: {run}")
 
-        if not 1 <= summary["best_epoch"] <= 20:
+        if args.replication:
+            pairs.add((config["seed"], config["split_sha256"], config["pretrained_checkpoint_sha256"]))
+            if len(pairs) != 1 or summary[epoch_key] != 20 or not config.get("replication"):
+                raise ValueError(f"Unmatched replication trial: {run}")
+
+        if not 1 <= summary[epoch_key] <= 20:
             raise ValueError(f"Invalid selected epoch: {run}")
 
     if output.exists() and any(output.iterdir()):
@@ -168,7 +179,7 @@ def main():
         "class_names": class_names,
         "score_units": "percent",
         "confusion_matrix_orientation": "rows=true, columns=predicted",
-        "checkpoint_selection": "previously selected on validation",
+        "checkpoint_selection": "final epoch" if args.replication else "previously selected on validation",
         "torch_version": str(torch.__version__),
     }
     (output / "settings.json").write_text(
@@ -178,7 +189,7 @@ def main():
     all_results = []
 
     for method, budget, lr, relative, run in jobs:
-        checkpoint = run / "best.pth"
+        checkpoint = run / weights
         summary = json.loads((run / "summary.json").read_text())
         config = json.loads((run / "config.json").read_text())
 
@@ -194,7 +205,7 @@ def main():
             "n_clean": budget,
             "lr": float(lr),
             "training_seed": config["seed"],
-            "selected_epoch": summary["best_epoch"],
+            "selected_epoch": summary[epoch_key],
             "split_sha256": config["split_sha256"],
             "checkpoint": str(checkpoint),
             "checkpoint_sha256": hashlib.sha256(

@@ -29,10 +29,16 @@ def main():
     parser.add_argument("--num-workers", type=int, default=4)
     parser.add_argument("--cue-proportion", type=float, default=0.9)
     parser.add_argument("--eval-cue-proportion", type=float, default=0.9)
+    parser.add_argument("--replication", action="store_true",
+                        help="Use the 47,500/2,500 split and final epoch checkpoints")
     args = parser.parse_args()
 
     if args.n_epochs < 1:
         raise ValueError("n-epochs must be at least 1")
+
+    if args.replication:
+        from replication_split import verify
+        verify(args.split_file, args.seed)
 
     output = Path(args.output_dir)
     if output.exists() and any(output.iterdir()):
@@ -72,7 +78,7 @@ def main():
         cue_proportion=args.cue_proportion,
         **common,
     )
-    val_loaders = {
+    val_loaders = {} if args.replication else {
         condition: get_split_loader(
             "validation",
             condition=condition,
@@ -82,7 +88,7 @@ def main():
         for condition in ("NC", "RC")
     }
 
-    assert len(train_loader.dataset) == 25000
+    assert len(train_loader.dataset) == (47500 if args.replication else 25000)
     assert all(len(loader.dataset) == 5000
                for loader in val_loaders.values())
 
@@ -105,7 +111,7 @@ def main():
         "model": "res18",
         "dataset": "CIFAR10",
         "pretrain_images": len(train_loader.dataset),
-        "validation_images": 5000,
+        "validation_images": 0 if args.replication else 5000,
         "checkpoint_rule": "final_epoch",
         "optimizer": "SGD",
         "initial_lr": 0.1,
@@ -180,10 +186,11 @@ def main():
         ) as file:
             file.write(json.dumps(record) + "\n")
 
-        print(
-            f"Validation NC: {validation['NC']['accuracy']:.2f}% | "
-            f"RC: {validation['RC']['accuracy']:.2f}%"
-        )
+        if validation:
+            print(
+                f"Validation NC: {validation['NC']['accuracy']:.2f}% | "
+                f"RC: {validation['RC']['accuracy']:.2f}%"
+            )
         scheduler.step()
 
     # Plain state_dict remains compatible with the authors' loading code.

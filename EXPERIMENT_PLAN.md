@@ -36,6 +36,12 @@ We’ll reserve 2,500 clean images per seed, disjoint from pretraining as descri
 
 With no separate validation set, we’ll use the final fine-tuning epoch for all six configurations. We’ll keep test data out of checkpoint and learning rate selection.
 
+### Running A on Markov
+
+From the repository root with the Python 3.11.5 environment installed in `.venv`, submit `sbatch -A ACCOUNT replication.slurm` using the approved account. This runs only seed 0. Inspect `replication-JOBID-0.log`, training histories and `runs/replication/seed0/test/all_metrics.json`. After checking the pilot, submit `sbatch -A ACCOUNT --array=1-2 replication.slurm`. Each task requests one GPU for up to eight hours. Adjust the time limit based on pilot timings. On resubmission, completed stages are skipped. Move any incomplete stage directory aside before retrying.
+
+The replication uses the paper’s disjoint split and the project’s per-update cosine schedule, 100 pretraining epochs and fixed 90% test cue coverage for C, RC and RI. The inherited authors’ script samples with replacement and steps the CBFT scheduler once per eligible batch after warmup. Our wrapper steps after each optimizer update, twice per CBFT batch. We retain the authors’ CBFT interpolation sampler (clipped to [0.25, 0.75]). These choices make A a replication of the experimental setting, not an exact reproduction of the original code.
+
 ## B. Smaller fine-tuning sets — Owen
 
 We’ll reuse each seed’s existing 25,000-image pretrained checkpoint and keep its data partitions fixed. For each pretraining seed, we’ll generate **10 shuffles** (draw seeds 0–9) of the existing 2,500 clean images, shuffling separately within each class.
