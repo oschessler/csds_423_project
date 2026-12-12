@@ -7,8 +7,8 @@ We hypothesize that as more clean data become available, high-learning-rate FT w
 ## Responsibilities and progress
 
 - [x] **Owen** completed the first 24 runs for seed 0 using 2,500–20,000 clean images.
-- [ ] **Owen** will replicate the paper’s CIFAR-10 experiment with 90% cues and run the additional learning rates (A).
-- [ ] **Owen** will generate the smaller nested subsets and run FT and CBFT on them (B).
+- [ ] **Elvin** will replicate the paper’s CIFAR-10 experiment with 90% cues and run the additional learning rates (A).
+- [ ] **Owen** will finish the remaining pretraining seeds for the original sample sizes and run FT and CBFT on the smaller nested subsets (B).
 - [ ] **Elvin** will design the loss-barrier analysis, then run it using the saved checkpoints (C).
 - [ ] **Together**, we’ll summarize the results across seeds and compare them with the paper.
 
@@ -28,7 +28,7 @@ We’ll use ResNet-18 on CIFAR-10 with class-dependent 3 × 3 box cues on 90% of
 | B. Original sample sizes | 25,000 | 2,500, 5,000, 10,000, 20,000 | 5,000 | 72 including completed runs |
 | B. Smaller sample sizes | Same checkpoints | 250, 500, 1,000 | Same 5,000 | 540 |
 
-## A. Replication and additional learning rates — Owen
+## A. Replication and additional learning rates — Elvin
 
 We’ll follow Lubana et al., *Mechanistic Mode Connectivity*, Table 1 and Appendix B.2. The paper reports FT at 0.001 and 0.01 and CBFT at 0.01. Our three additional configurations include the high-learning-rate FT baseline omitted from Table 1.
 
