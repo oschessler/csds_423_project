@@ -1,0 +1,33 @@
+{
+  "root": "runs/split0/draws_seed0/B",
+  "output_dir": "runs/split0/draws_seed0/test/B",
+  "data_dir": "./datasets/cifar10",
+  "cue_proportion": 0.9,
+  "condition_seed": 0,
+  "batch_size": 256,
+  "num_workers": 4,
+  "source_partition": "official_test",
+  "n_images_per_condition": 10000,
+  "conditions": [
+    "NC",
+    "C",
+    "RC",
+    "RI"
+  ],
+  "class_names": [
+    "airplane",
+    "automobile",
+    "bird",
+    "cat",
+    "deer",
+    "dog",
+    "frog",
+    "horse",
+    "ship",
+    "truck"
+  ],
+  "score_units": "percent",
+  "confusion_matrix_orientation": "rows=true, columns=predicted",
+  "checkpoint_selection": "previously selected on validation",
+  "torch_version": "2.1.2+cu121"
+}
