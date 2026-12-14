@@ -31,7 +31,11 @@ def main():
     parser.add_argument("--eval-cue-proportion", type=float, default=0.9)
     parser.add_argument("--replication", action="store_true",
                         help="Use the 47,500/2,500 split and final epoch checkpoints")
+    parser.add_argument("--author-loader", action="store_true",
+                        help="Use the original box-cue assignment and shuffled loader on the replication split")
     args = parser.parse_args()
+    if args.author_loader and not args.replication:
+        parser.error("--author-loader requires --replication")
 
     if args.n_epochs < 1:
         raise ValueError("n-epochs must be at least 1")
@@ -72,12 +76,23 @@ def main():
         "loader_seed": args.seed,
     }
 
-    train_loader = get_split_loader(
-        "pretrain",
-        condition="C",
-        cue_proportion=args.cue_proportion,
-        **common,
-    )
+    if args.author_loader:
+        from syndata import get_dataloader
+        with np.load(args.split_file, allow_pickle=False) as split:
+            indices = split["pretrain"]
+        # Match the original CIFAR order before the authors' sampler shuffles it.
+        train_loader = get_dataloader(
+            load_type="train", base_dataset="CIFAR10", cue_type="box",
+            cue_proportion=args.cue_proportion, batch_size=args.batch_size,
+            data_dir=str(Path(args.data_dir).parent), subset_ids=np.sort(indices),
+        )
+    else:
+        train_loader = get_split_loader(
+            "pretrain",
+            condition="C",
+            cue_proportion=args.cue_proportion,
+            **common,
+        )
     val_loaders = {} if args.replication else {
         condition: get_split_loader(
             "validation",
