@@ -31,11 +31,14 @@ def main():
     parser.add_argument("--eval-cue-proportion", type=float, default=0.9)
     parser.add_argument("--replication", action="store_true",
                         help="Use the 47,500/2,500 split and final epoch checkpoints")
-    parser.add_argument("--author-loader", action="store_true",
+    diagnostic = parser.add_mutually_exclusive_group()
+    diagnostic.add_argument("--author-loader", action="store_true",
                         help="Use the original box-cue assignment and shuffled loader on the replication split")
+    diagnostic.add_argument("--author-component", choices=("cue", "shuffle"),
+                            help="Use just one component of the original loader")
     args = parser.parse_args()
-    if args.author_loader and not args.replication:
-        parser.error("--author-loader requires --replication")
+    if (args.author_loader or args.author_component) and not args.replication:
+        parser.error("loader diagnostics require --replication")
 
     if args.n_epochs < 1:
         raise ValueError("n-epochs must be at least 1")
@@ -76,7 +79,7 @@ def main():
         "loader_seed": args.seed,
     }
 
-    if args.author_loader:
+    if args.author_loader or args.author_component == "cue":
         from syndata import get_dataloader
         with np.load(args.split_file, allow_pickle=False) as split:
             indices = split["pretrain"]
@@ -84,8 +87,15 @@ def main():
         train_loader = get_dataloader(
             load_type="train", base_dataset="CIFAR10", cue_type="box",
             cue_proportion=args.cue_proportion, batch_size=args.batch_size,
-            data_dir=str(Path(args.data_dir).parent), subset_ids=np.sort(indices),
+            data_dir=str(Path(args.data_dir).parent), subset_ids=np.sort(indices) if args.author_loader else indices,
         )
+        if args.author_component == "cue":
+            # Original replication order: saved split positions + dedicated RNG.
+            train_loader = torch.utils.data.DataLoader(
+                train_loader.dataset, batch_size=args.batch_size, shuffle=True,
+                generator=torch.Generator().manual_seed(args.seed),
+                num_workers=args.num_workers,
+            )
     else:
         train_loader = get_split_loader(
             "pretrain",
@@ -93,6 +103,14 @@ def main():
             cue_proportion=args.cue_proportion,
             **common,
         )
+        if args.author_component == "shuffle":
+            # Keep each image's replication cue, but expose images in CIFAR order
+            # and shuffle via the global torch RNG, just as in diagnostic C.
+            dataset = train_loader.dataset
+            ordered = torch.utils.data.Subset(dataset, np.argsort(dataset.image_indices))
+            train_loader = torch.utils.data.DataLoader(
+                ordered, batch_size=args.batch_size, shuffle=True, num_workers=4,
+            )
     val_loaders = {} if args.replication else {
         condition: get_split_loader(
             "validation",
