@@ -129,3 +129,27 @@ dmypy.json
 .pyre/
 
 datasets/
+
+# Model checkpoints and prediction arrays
+*.pth
+*_predictions.npz
+
+/runs/split0/draws_seed0/D/CBFT/n250/lr0.1
+
+/runs/split0/draws_seed0/D/CBFT/n500
+
+/runs/split0/draws_seed0/D/CBFT/n1000
+
+/runs/split0/draws_seed0/E
+
+/runs/split0/draws_seed0/F
+
+/runs/split0/draws_seed0/G
+
+/runs/split0/draws_seed0/H
+
+/runs/split0/draws_seed0/I
+
+/runs/split0/draws_seed0/J
+
+/runs/split0/draws_seed0/test
