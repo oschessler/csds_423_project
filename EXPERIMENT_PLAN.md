@@ -53,16 +53,18 @@ Images can recur across draws. Each subset contains unique images. The draws mea
 
 ## C. Linear loss-barrier checks — Elvin
 
-**Status — The two comparisons are agreed on. The detailed protocol is still open.**
+Run the attempted replication first, then repeat the protocol on the subset experiment. Within each seed and fine-tuning size, compare (1) pretrained vs. ordinary FT at LR 0.1, (2) pretrained vs. CBFT at LR 0.01, and (3) ordinary FT at 0.1 vs. CBFT at 0.01. Prioritize this prespecified contrast and show endpoint NC, RC and RI accuracies alongside the barriers to indicate cue reliance.
 
-Elvin will check for a loss barrier along the straight line in weight space between each of these pairs.
+| Phase | Seeds and clean examples | Endpoint pairs | Aligned and unaligned paths |
+|---|---|---:|---:|
+| Replication | Seeds 0 and 2, 2,500 images, final epochs | 6 | 12 |
+| Subset experiment | Seeds 0–2, 2,500 / 5,000 / 10,000 / 20,000 images, validation-selected FT and CBFT epochs | 36 | 72 |
 
-| Model pair | Question |
-|---|---|
-| Original cue-trained model and ordinary FT model | When ordinary FT reduces cue reliance, does a barrier appear between the pretrained and fine-tuned models? |
-| CBFT model and ordinary FT model | When the methods achieve similar clean and randomized-cue accuracy, is there still a barrier between them? |
-
-Before running these checks, Elvin will specify which experiments, seeds, draws, sample sizes and learning rates to compare, how to match and align checkpoints, which evaluation conditions to use, where to sample the path and how to quantify a barrier. We’ll interpret the results alongside the counterfactual tests. A barrier-free path alone cannot establish mechanistic similarity.
+1. Verify checkpoint provenance against the saved metrics. For the replication, locate the six checkpoints on Markov (three per successful seed). Keep the two phases separate even at 2,500 examples because they use different pretrained models and checkpoint rules.
+2. For each pair, evaluate the raw path and a path with the second model aligned to the first using the authors’ ResNet activation matching in `find_permutation.res_permute`. Match on a fixed training calibration sample per seed, reuse the permutation across evaluation conditions, and verify endpoint logits are preserved within numerical tolerance. Use the authors’ linear interpolation treatment of weights and batch-normalization statistics.
+3. Evaluate mean cross-entropy at 21 points from 0 to 1 in steps of 0.05, on identical held-out CIFAR-10 images under the existing correct-cue (90% coverage) and no-cue conditions.
+4. For each seed, path and condition, let d(t) be the straight line between endpoint losses. Report B = max over the grid of [L(t) − d(t)] and rho_min = max(0, B − 1e−6) / mean(endpoint losses) for a positive denominator, following Stowell, Dragonnet paper, p. 18. Calculate each metric per seed before summarizing across seeds.
+5. Plot the 21 losses and endpoint chord, with raw and aligned curves and separate panels by condition. Tabulate each seed’s B and rho_min and their across-seed means. Report agreement with intervention results as exploratory evidence; matching tests one candidate permutation.
 
 ## Shared analysis
 
